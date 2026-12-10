@@ -3,7 +3,7 @@
 {% block title %}Log in{% endblock %}
 
 {% block content %}
-<div class="flex justify-center py-6">
+<div class="flex justify-center px-4 py-6">
     <div class="card w-full max-w-md bg-base-100 shadow-xl">
         <div class="card-body">
 
@@ -11,16 +11,16 @@
             <p class="text-center text-base-content/70">Log in to continue to Stareye.</p>
 
             {% if form.errors %}
-            <div role="alert" class="alert alert-error">
+            <div id="login-error" role="alert" class="alert alert-error">
                 <span>That username and password don't match. Try again.</span>
             </div>
             {% endif %}
 
-            <form method="post" class="mt-2">
+            <form method="post" class="mt-4 flex flex-col gap-5">
                 {% csrf_token %}
 
-                <div class="fieldset">
-                    <label for="login-username" class="fieldset-legend">Username</label>
+                <div class="flex flex-col gap-1.5">
+                    <label for="login-username" class="text-sm font-medium text-base-content">Username</label>
                     <input
                         id="login-username"
                         type="text"
@@ -28,24 +28,31 @@
                         value="{{ form.username.value|default_if_none:'' }}"
                         class="input w-full"
                         autocomplete="username"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                        {% if form.errors %}aria-invalid="true" aria-describedby="login-error"{% endif %}
                         autofocus
                         required>
                 </div>
 
-                <div class="fieldset">
-                    <label for="login-password" class="fieldset-legend">Password</label>
+                <div class="flex flex-col gap-1.5">
+                    <label for="login-password" class="text-sm font-medium text-base-content">Password</label>
                     <input
                         id="login-password"
                         type="password"
                         name="password"
                         class="input w-full"
                         autocomplete="current-password"
+                        {% if form.errors %}aria-invalid="true" aria-describedby="login-error"{% endif %}
                         required>
                 </div>
 
+                {% if next %}
                 <input type="hidden" name="next" value="{{ next }}">
+                {% endif %}
 
-                <button type="submit" class="btn btn-primary mt-4 w-full">Log in</button>
+                <button type="submit" class="btn btn-primary mt-1 w-full">Log in</button>
             </form>
 
             <div class="divider">or</div>
@@ -57,4 +64,6 @@
         </div>
     </div>
 </div>
+
+{% include "partials/password_toggle.html" %}
 {% endblock %}

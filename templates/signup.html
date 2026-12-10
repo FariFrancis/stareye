@@ -3,146 +3,51 @@
 {% block title %}Create Account{% endblock %}
 
 {% block content %}
-<div class="flex justify-center py-8 px-4">
+<div class="flex justify-center px-4 py-8">
     <div class="card w-full max-w-md bg-base-100 shadow-xl">
         <div class="card-body">
 
-            <h1 class="card-title justify-center text-3xl text-primary">
-                Join Stareye
-            </h1>
-
+            <h1 class="card-title justify-center text-3xl text-primary">Join Stareye</h1>
             <p class="text-center text-base-content/70">
                 Create your account and start meeting new people.
             </p>
 
             {% if form.errors %}
             <div role="alert" class="alert alert-error mt-4">
-                <ul class="list-disc list-inside text-sm">
-                    {% for field in form %}
-                        {% for error in field.errors %}
-                            <li>{{ error }}</li>
+                <div>
+                    {% if form.non_field_errors %}
+                        {% for error in form.non_field_errors %}
+                            <p>{{ error }}</p>
                         {% endfor %}
-                    {% endfor %}
-
-                    {% for error in form.non_field_errors %}
-                        <li>{{ error }}</li>
-                    {% endfor %}
-                </ul>
+                    {% else %}
+                        <p>Please fix the fields marked below.</p>
+                    {% endif %}
+                </div>
             </div>
             {% endif %}
 
-            <form method="post" class="mt-4 space-y-4">
+            <form method="post" class="mt-4 flex flex-col gap-5">
                 {% csrf_token %}
-                <div class="fieldset">
-                    <label class="fieldset-legend">
-                        First Name
-                    </label>
-                    {{ form.first_name }}
-                    
-                    {% if form.first_name.errors %}
-                    <p class="text-error text-sm mt-1">
-                        {{ form.first_name.errors }}
-                    </p>
-                    {% endif %}
-                </div>
-                <div class="fieldset">
-                    <label class="fieldset-legend">
-                        Username
-                    </label>
 
-                    {{ form.username }}
+                {% include "partials/form_field.html" with field=form.first_name label="First name" %}
+                {% include "partials/form_field.html" with field=form.username label="Username" hide_help=True %}
+                {% include "partials/form_field.html" with field=form.email label="Email" %}
+                {% include "partials/form_field.html" with field=form.birth_date label="Date of birth" %}
+                {% include "partials/form_field.html" with field=form.password1 label="Password" %}
+                {% include "partials/form_field.html" with field=form.password2 label="Confirm password" hide_help=True %}
 
-                    {% if form.username.errors %}
-                    <p class="text-error text-sm mt-1">
-                        {{ form.username.errors }}
-                    </p>
-                    {% endif %}
-                </div>
-
-                <div class="fieldset">
-                    <label class="fieldset-legend">
-                        Email
-                    </label>
-
-                    {{ form.email }}
-
-                    {% if form.email.errors %}
-                    <p class="text-error text-sm mt-1">
-                        {{ form.email.errors }}
-                    </p>
-                    {% endif %}
-                </div>
-
-                <div class="fieldset">
-                    <label class="fieldset-legend">
-                        Date of Birth
-                    </label>
-
-                    {{ form.birth_date }}
-
-                    {% if form.birth_date.errors %}
-                    <p class="text-error text-sm mt-1">
-                        {{ form.birth_date.errors }}
-                    </p>
-                    {% endif %}
-                </div>
-
-                <div class="fieldset">
-                    <label class="fieldset-legend">
-                        Password
-                    </label>
-
-                    {{ form.password1 }}
-
-                    {% if form.password1.help_text %}
-                    <div class="text-xs text-base-content/60 mt-1">
-                        {{ form.password1.help_text|safe }}
-                    </div>
-                    {% endif %}
-
-                    {% if form.password1.errors %}
-                    <p class="text-error text-sm mt-1">
-                        {{ form.password1.errors }}
-                    </p>
-                    {% endif %}
-                </div>
-
-                <div class="fieldset">
-                    <label class="fieldset-legend">
-                        Confirm Password
-                    </label>
-
-                    {{ form.password2 }}
-
-                    {% if form.password2.errors %}
-                    <p class="text-error text-sm mt-1">
-                        {{ form.password2.errors }}
-                    </p>
-                    {% endif %}
-                </div>
-
-                <button
-                    type="submit"
-                    class="btn btn-primary w-full mt-2"
-                >
-                    Create Account
-                </button>
+                <button type="submit" class="btn btn-primary mt-1 w-full">Create account</button>
             </form>
 
-            <div class="divider">
-                or
-            </div>
+            <div class="divider">or</div>
 
             <p class="text-center">
-                <a
-                    href="{% url 'login' %}"
-                    class="link link-primary"
-                >
-                    Already have an account? Log in
-                </a>
+                <a href="{% url 'login' %}" class="link link-primary">Already have an account? Log in</a>
             </p>
 
         </div>
     </div>
 </div>
+
+{% include "partials/password_toggle.html" %}
 {% endblock %}

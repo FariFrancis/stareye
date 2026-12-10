@@ -131,7 +131,7 @@ class UserProfile(models.Model):
         return calculate_age(self.user_birth_date)
 
     def is_complete(self):
-        """Minimum info needed to appear in (and use) the feed."""
+        # Minimum info needed to appear in (and use) the feed.
         return bool(self.user_birth_date and self.gender)
 
     def __str__(self):

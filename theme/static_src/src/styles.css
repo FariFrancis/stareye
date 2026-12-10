@@ -1,6 +1,18 @@
 @import "tailwindcss";
 @plugin "daisyui";
 
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true;
+  --color-primary: oklch(58.8% 0.158 241.966);          /* sky blue: buttons, links, logo */
+  --color-primary-content: oklch(100% 0 0);             /* white text on buttons */
+  --color-secondary: oklch(68.5% 0.169 237.323);        /* lighter sky */
+  --color-secondary-content: oklch(29.3% 0.066 243.157);
+  --color-base-200: oklch(97.7% 0.013 236.62);          /* very pale blue page background */
+  --color-base-300: oklch(90.1% 0.058 230.902);         /* light blue borders */
+  --radius-field: 0.5rem;                               /* input and button corners */
+  --radius-box: 1rem;                                   /* card corners */
+}
 /**
   * A catch-all path to Django template files, JavaScript, and Python files
   * that contain Tailwind CSS classes and will be scanned by Tailwind to generate the final CSS file.
