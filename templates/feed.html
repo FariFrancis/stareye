@@ -4,14 +4,14 @@
 
 {% block content %}
 
-<div class="mb-6 flex items-end justify-between">
+<div class="mx-auto mb-4 flex max-w-sm items-end justify-between">
     <h1 class="text-3xl font-bold">Discover</h1>
-    {% if ranked %}<span class="badge badge-soft badge-primary">{{ ranked|length }} people</span>{% endif %}
+    {% if ranked %}<span id="deck-count" class="badge badge-soft badge-primary">{{ ranked|length }} {{ ranked|length|pluralize:"person,people" }}</span>{% endif %}
 </div>
 
 {% if not profile_complete %}
 
-    <div role="alert" class="alert alert-info alert-soft">
+    <div role="alert" class="alert alert-info alert-soft mx-auto max-w-sm">
         <span>
             Add your date of birth and gender in
             <a href="{% url 'edit-profile' %}" class="link font-semibold">your profile</a>
@@ -19,88 +19,277 @@
         </span>
     </div>
 
-{% elif not ranked %}
-
-    <div role="alert" class="alert alert-soft">
-        <span>
-            No new people to show right now. Check your
-            <a href="{% url 'matches' %}" class="link font-semibold">matches</a>
-            or come back later.
-        </span>
-    </div>
-
 {% else %}
 
-<div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+<style>
+    /* Without JavaScript the cards are a plain list. The script adds .is-ready to stack them. */
+    .deck-area { overflow-x: clip; }
+    .deck { display: grid; gap: 1.5rem; }
+    .swipe-photo { height: min(58svh, 30rem); }
+    .swipe-stamp { opacity: 0; pointer-events: none; }
+    .deck.is-ready .swipe-card { grid-area: 1 / 1; display: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+    .deck.is-ready .swipe-card.is-top { display: flex; z-index: 2; cursor: grab; transition: transform .25s ease; }
+    .deck.is-ready .swipe-card.is-next { display: flex; z-index: 1; transform: scale(.96); }
+    .deck.is-ready .swipe-card.is-leaving { display: flex; z-index: 3; pointer-events: none; transition: transform .3s ease-in; }
+    .deck.is-ready .swipe-card.is-dragging { cursor: grabbing; transition: none; }
+    @media (prefers-reduced-motion: reduce) {
+        .deck.is-ready .swipe-card { transition: none !important; }
+    }
+</style>
 
-    {% for item in ranked %}
-    {% with p=item.profile %}
-    {% with name=p.user.first_name|default:p.user.username img=p.images.all|first %}
+<div class="deck-area">
+    <div id="deck" class="deck mx-auto max-w-sm">
 
-    <article class="card bg-base-100 overflow-hidden shadow-xl">
+        {% for item in ranked %}
+        {% with p=item.profile %}
+        {% with name=p.user.first_name|default:p.user.username img=p.images.all|first %}
 
-        <a href="{% url 'profile-detail' p.user_id %}"
-           class="relative block aspect-[3/4] bg-base-300"
-           aria-label="View {{ name }}'s profile">
+        <article class="swipe-card card overflow-hidden bg-base-100 shadow-xl" aria-label="{{ name }}">
 
-            {% if img and img.image %}
-                <img src="{{ img.image.url }}"
-                     alt="Photo of {{ name }}"
-                     loading="lazy"
-                     class="h-full w-full object-cover">
-            {% else %}
-                <div class="flex h-full w-full items-center justify-center">
-                    <div class="avatar avatar-placeholder">
-                        <div class="w-28 rounded-full bg-neutral text-neutral-content">
-                            <span class="text-5xl">{{ name|first|upper }}</span>
+            <a href="{% url 'profile-detail' p.user_id %}"
+               class="swipe-photo relative block bg-base-300"
+               draggable="false"
+               aria-label="View {{ name }}'s profile">
+
+                {% if img and img.image %}
+                    <img src="{{ img.image.url }}"
+                         alt="Photo of {{ name }}"
+                         loading="lazy"
+                         draggable="false"
+                         class="h-full w-full object-cover">
+                {% else %}
+                    <div class="flex h-full w-full items-center justify-center">
+                        <div class="avatar avatar-placeholder">
+                            <div class="w-28 rounded-full bg-neutral text-neutral-content">
+                                <span class="text-5xl">{{ name|first|upper }}</span>
+                            </div>
                         </div>
                     </div>
+                {% endif %}
+
+                <span data-stamp="like" aria-hidden="true" class="swipe-stamp absolute left-4 top-4 rounded-lg bg-success px-3 py-1 text-xl font-bold text-success-content">LIKE</span>
+                <span data-stamp="pass" aria-hidden="true" class="swipe-stamp absolute right-4 top-14 rounded-lg bg-error px-3 py-1 text-xl font-bold text-error-content">PASS</span>
+
+                {% if item.score %}<span class="badge badge-primary absolute right-3 top-3 shadow">{{ item.score }}% match</span>{% endif %}
+
+                <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 via-black/40 to-transparent p-4 pt-20 text-white">
+                    <h2 class="text-2xl font-bold leading-tight">
+                        {{ name }}{% if p.age %}<span class="font-normal">, {{ p.age }}</span>{% endif %}
+                    </h2>
+                    {% if p.occupation or p.user_location %}
+                    <p class="truncate text-sm text-white/80">
+                        {% if p.occupation %}{{ p.occupation }}{% endif %}{% if p.occupation and p.user_location %} · {% endif %}{% if p.user_location %}{{ p.user_location }}{% endif %}
+                    </p>
+                    {% endif %}
                 </div>
-            {% endif %}
+            </a>
 
-            {% if item.score %}<span class="badge badge-primary absolute right-3 top-3 shadow">{{ item.score }}% match</span>{% endif %}
+            <div class="card-body gap-3 p-4">
+                <div class="flex gap-3">
+                    <form method="post" action="{% url 'pass-user' p.user_id %}" data-action="pass" class="flex-1">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline w-full" aria-label="Pass on {{ name }}">&#10005; Pass</button>
+                    </form>
+                    <form method="post" action="{% url 'create-match' p.user_id %}" data-action="like" class="flex-1">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary w-full" aria-label="Like {{ name }}">&hearts; Like</button>
+                    </form>
+                </div>
 
-            <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 via-black/40 to-transparent p-4 pt-20 text-white">
-                <h2 class="text-2xl font-bold leading-tight">
-                    {{ name }}{% if p.age %}<span class="font-normal">, {{ p.age }}</span>{% endif %}
-                </h2>
-                {% if p.occupation or p.user_location %}
-                <p class="truncate text-sm text-white/80">
-                    {% if p.occupation %}{{ p.occupation }}{% endif %}{% if p.occupation and p.user_location %} · {% endif %}{% if p.user_location %}{{ p.user_location }}{% endif %}
-                </p>
+                {% if p.user_bio %}
+                <p class="line-clamp-2 text-base-content/80">{{ p.user_bio }}</p>
+                {% endif %}
+
+                {% if p.hobbies %}
+                <div class="flex flex-wrap gap-1">
+                    {% for hobby in p.hobbies|slice:":3" %}
+                    <span class="badge badge-soft badge-primary">{{ hobby }}</span>
+                    {% endfor %}
+                </div>
                 {% endif %}
             </div>
-        </a>
 
-        <div class="card-body gap-3 p-4">
-            {% if p.user_bio %}
-            <p class="line-clamp-2 text-base-content/80">{{ p.user_bio }}</p>
-            {% endif %}
+        </article>
 
-            {% if p.hobbies %}
-            <div class="flex flex-wrap gap-1">
-                {% for hobby in p.hobbies|slice:":3" %}
-                <span class="badge badge-soft badge-primary">{{ hobby }}</span>
-                {% endfor %}
-            </div>
-            {% endif %}
+        {% endwith %}
+        {% endwith %}
+        {% endfor %}
 
-            <div class="card-actions mt-1">
-                <a href="{% url 'profile-detail' p.user_id %}" class="btn btn-ghost flex-1">View</a>
-                <form method="post" action="{% url 'create-match' p.user_id %}" class="flex-1">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-primary w-full">&hearts; Match</button>
-                </form>
-            </div>
-        </div>
-
-    </article>
-
-    {% endwith %}
-    {% endwith %}
-    {% endfor %}
-
+    </div>
 </div>
+
+<p id="deck-status" role="status" class="mx-auto mt-4 min-h-6 max-w-sm text-center text-sm text-base-content/70"></p>
+
+<div id="deck-empty" class="alert alert-soft mx-auto max-w-sm"{% if ranked %} hidden{% endif %}>
+    <span>
+        No new people to show right now. Check your
+        <a href="{% url 'matches' %}" class="link font-semibold">matches</a>
+        or come back later.
+    </span>
+</div>
+
+<dialog id="match-dialog" class="modal" aria-labelledby="match-title">
+    <div class="modal-box text-center">
+        <h2 id="match-title" class="text-3xl font-bold text-primary">It's a match!</h2>
+        <p class="mt-2">You and <span id="match-name" class="font-semibold"></span> like each other.</p>
+        <div class="mt-6 flex flex-col gap-2">
+            <a id="match-chat" href="{% url 'matches' %}" data-chat-url="{% url 'chat-room' 0 %}" class="btn btn-primary">Say hello</a>
+            <form method="dialog"><button class="btn btn-ghost w-full">Keep swiping</button></form>
+        </div>
+    </div>
+</dialog>
+
+<script>
+(function () {
+    var deck = document.getElementById("deck");
+    var queue = Array.from(deck.querySelectorAll(".swipe-card"));
+    if (!queue.length) return;
+
+    var count = document.getElementById("deck-count");
+    var statusLine = document.getElementById("deck-status");
+    var emptyNote = document.getElementById("deck-empty");
+    var dialog = document.getElementById("match-dialog");
+    var chatLink = document.getElementById("match-chat");
+    var SWIPE_DISTANCE = 100;   // pixels to drag before letting go counts as a swipe
+
+    function stamp(card, dx) {
+        card.querySelector('[data-stamp="like"]').style.opacity = Math.max(0, Math.min(1, dx / SWIPE_DISTANCE));
+        card.querySelector('[data-stamp="pass"]').style.opacity = Math.max(0, Math.min(1, -dx / SWIPE_DISTANCE));
+    }
+
+    function resetCard(card) {
+        card.classList.remove("is-dragging", "is-leaving");
+        card.style.transform = "";
+        stamp(card, 0);
+    }
+
+    function render() {
+        queue.forEach(function (card, i) {
+            card.classList.toggle("is-top", i === 0);
+            card.classList.toggle("is-next", i === 1);
+            card.inert = i !== 0;
+        });
+        count.textContent = queue.length + (queue.length === 1 ? " person" : " people");
+        count.hidden = !queue.length;
+        emptyNote.hidden = queue.length > 0;
+    }
+
+    function send(form) {
+        return fetch(form.action, {
+            method: "POST",
+            body: new FormData(form),
+            headers: { "Accept": "application/json" }
+        }).then(function (response) {
+            var type = response.headers.get("Content-Type") || "";
+            if (type.indexOf("application/json") === -1) {
+                throw new Error("Something went wrong. Refresh the page and try again.");
+            }
+            return response.json().then(function (data) {
+                if (!response.ok) throw new Error(data.error || "That didn't work. Try again.");
+                return data;
+            });
+        }, function () {
+            throw new Error("No connection. Try again.");
+        });
+    }
+
+    function decide(card, action, fromButton) {
+        if (card !== queue[0]) return;
+        var name = card.getAttribute("aria-label");
+        var direction = action === "like" ? 1 : -1;
+
+        queue.shift();
+        card.inert = true;
+        card.classList.remove("is-top", "is-dragging");
+        card.classList.add("is-leaving");
+        stamp(card, direction * SWIPE_DISTANCE);
+        card.getBoundingClientRect();   // make the browser animate from the current position
+        card.style.transform = "translateX(" + direction * 120 + "vw) rotate(" + direction * 20 + "deg)";
+        setTimeout(function () { card.classList.remove("is-leaving"); }, 320);
+
+        statusLine.textContent = "";
+        render();
+        if (fromButton && queue[0]) {
+            queue[0].querySelector('[data-action="' + action + '"] button').focus({ preventScroll: true });
+        }
+
+        send(card.querySelector('[data-action="' + action + '"]')).then(function (data) {
+            if (data.status === "accepted") {
+                document.getElementById("match-name").textContent = name;
+                chatLink.href = chatLink.dataset.chatUrl.replace(/0(?=\/?$)/, data.match_id);
+                if (!dialog.open) dialog.showModal();
+            } else if (action === "like") {
+                statusLine.textContent = "Request sent to " + name + ".";
+            }
+        }).catch(function (error) {
+            // It wasn't saved, so put the card back on top.
+            queue.unshift(card);
+            resetCard(card);
+            render();
+            statusLine.textContent = error.message;
+        });
+    }
+
+    queue.forEach(function (card) {
+        var startX = 0, startY = 0, dx = 0, pointer = null, dragging = false, justDragged = false;
+
+        card.addEventListener("pointerdown", function (event) {
+            if (pointer !== null || card !== queue[0] || event.button !== 0) return;
+            if (event.target.closest("button")) return;
+            pointer = event.pointerId;
+            startX = event.clientX;
+            startY = event.clientY;
+            dx = 0;
+            dragging = justDragged = false;
+        });
+
+        card.addEventListener("pointermove", function (event) {
+            if (event.pointerId !== pointer) return;
+            dx = event.clientX - startX;
+            if (!dragging) {
+                if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(event.clientY - startY)) return;
+                dragging = true;
+                card.setPointerCapture(pointer);
+                card.classList.add("is-dragging");
+            }
+            card.style.transform = "translateX(" + dx + "px) rotate(" + dx / 20 + "deg)";
+            stamp(card, dx);
+        });
+
+        function finish(event) {
+            if (event.pointerId !== pointer) return;
+            pointer = null;
+            if (!dragging) return;
+            dragging = false;
+            justDragged = true;
+            setTimeout(function () { justDragged = false; }, 0);
+            if (event.type === "pointerup" && Math.abs(dx) >= SWIPE_DISTANCE) {
+                decide(card, dx > 0 ? "like" : "pass", false);
+            } else {
+                resetCard(card);
+            }
+        }
+        card.addEventListener("pointerup", finish);
+        card.addEventListener("pointercancel", finish);
+
+        // A drag shouldn't also open the profile or start dragging the photo.
+        card.addEventListener("click", function (event) {
+            if (justDragged) { event.preventDefault(); event.stopPropagation(); }
+        }, true);
+        card.addEventListener("dragstart", function (event) { event.preventDefault(); });
+
+        card.querySelectorAll("form[data-action]").forEach(function (form) {
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                decide(card, form.dataset.action, true);
+            });
+        });
+    });
+
+    deck.classList.add("is-ready");
+    render();
+})();
+</script>
 
 {% endif %}
 

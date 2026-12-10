@@ -228,3 +228,21 @@ class Block(models.Model):
 
     def __str__(self):
         return f"{self.blocker.user.username} blocked {self.blocked.user.username}"
+
+class Pass(models.Model):
+    # `passer` swiped left on `passed`, so the feed stops showing them.
+    passer = models.ForeignKey(
+        UserProfile, on_delete=models.CASCADE, related_name="passes_made"
+    )
+    passed = models.ForeignKey(
+        UserProfile, on_delete=models.CASCADE, related_name="passes_received"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["passer", "passed"], name="unique_pass")
+        ]
+
+    def __str__(self):
+        return f"{self.passer.user.username} passed on {self.passed.user.username}"

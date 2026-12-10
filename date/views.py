@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from . import services
 from .forms import ProfileForm
 from .image_utils import MAX_PHOTOS, process_upload
-from .models import Match, ProfileImage, UserProfile
+from .models import Match, Pass, ProfileImage, UserProfile
 
 logger = logging.getLogger(__name__)
 
@@ -42,12 +42,18 @@ def feed(request):
     me = services.get_profile(request.user)
     complete = me.is_complete()
     ranked = services.get_recommendations(me) if complete else []
+
+    passed = set(Pass.objects.filter(passer=me).values_list("passed_id", flat=True))
+    ranked = [
+        item for item in ranked
+        if (item["profile"] if isinstance(item, dict) else item.profile).pk not in passed
+    ]
+
     return render(request, "feed.html", {
         "profile": me,
         "ranked": ranked,
         "profile_complete": complete,
     })
-
 
 @login_required
 def matches(request):
@@ -97,6 +103,18 @@ def create_match(request, user_id):
         {"status": "match_created", "match_id": match.id}, status=201,
     )
 
+@login_required
+@require_POST
+def pass_user(request, user_id):
+    me = services.get_profile(request.user)
+    target = get_object_or_404(UserProfile, user__id=user_id)
+    if target.pk == me.pk:
+        return _respond(request, False, "You can't pass on yourself.", status=400)
+    Pass.objects.get_or_create(passer=me, passed=target)
+    return _respond(
+        request, True, f"You passed on {target.user.first_name or target.user.username}.",
+        {"status": "passed"},
+    )
 
 def _respond_to_match(request, match_id, accept):
     me = services.get_profile(request.user)
